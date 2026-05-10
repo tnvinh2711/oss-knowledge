@@ -1,0 +1,10 @@
+# Auto-generated SQLite + FTS5 retrieval index — regenerable from memory/**/*.md
+memory/index.db
+memory/index.db-shm
+memory/index.db-wal
+
+memory/packages/
+memory/vulnerabilities/
+memory/licenses/
+memory/reports-index/
+input/
