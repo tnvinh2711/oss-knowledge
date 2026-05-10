@@ -2,14 +2,14 @@
 
 > 🌐 [English](memory-schema.md) · **Tiếng Việt**
 
-Doc này dành cho ai muốn hiểu data layout — để sửa MD bằng tay, hoặc đẩy lên hệ thống khác. Còn nếu chỉ muốn dùng bình thường thì agent lo hết, khỏi cần đọc.
+Doc này dành cho ai muốn hiểu data layout — để edit MD bằng tay hoặc port sang hệ thống khác. Dùng bình thường thì agent lo hết, skip cũng được.
 
-Hai tầng:
+Hai layer:
 
-1. **Tầng markdown (nguồn thật):** mấy file dưới `memory/`, mỗi file có frontmatter YAML.
-2. **Tầng index (cache, build lại được):** cache để agent query nhanh; sinh tự động từ markdown khi reindex.
+1. **Markdown layer (source of truth):** file dưới `memory/`, mỗi file có frontmatter YAML.
+2. **Index layer (cache, build lại được):** sinh tự động từ markdown khi reindex.
 
-## Tầng markdown
+## Markdown layer
 
 ### Frontmatter
 
@@ -23,38 +23,38 @@ updated: <ISO8601>
 ---
 ```
 
-Mỗi loại còn có thêm field riêng — coi mục **MD templates** trong [`AGENT_INSTRUCTIONS.md`](../AGENT_INSTRUCTIONS.md) để biết shape chuẩn agent sẽ ghi.
+Mỗi type có thêm field riêng — xem mục **MD templates** trong [`AGENT_INSTRUCTIONS.md`](../AGENT_INSTRUCTIONS.md).
 
-### Đặt file ở đâu (dưới `memory/`)
+### Layout (dưới `memory/`)
 
-| Loại | Path | Chứa gì |
+| Type | Path | Chứa |
 |---|---|---|
 | `package` | `packages/<namespace>/<name>.md` | versions, license, vuln refs, ecosystem, note tự do |
-| `vuln` | `vulnerabilities/<GHSA-or-CVE>.md` | severity, summary, package dính, refs, chi tiết |
-| `license` | `licenses/<SPDX-id>.md` | type, hợp với target nào, có cần attribution không |
-| `language` | `languages/<lang>.md` | note theo ecosystem (build system, mấy chỗ hay vướng) |
+| `vuln` | `vulnerabilities/<GHSA-or-CVE>.md` | severity, summary, package dính, refs, detail |
+| `license` | `licenses/<SPDX-id>.md` | type, target compatibility, attribution requirement |
+| `language` | `languages/<lang>.md` | ecosystem note (build system, gotcha hay gặp) |
 | `policy` | `policies/*.md` | baseline OSS compliance, license matrix, vuln triage |
-| `target` | `target.md` | policy license + vuln cho từng target (1 file, nhiều block `## Target:`) |
-| `report-index` | `reports-index/<source-id>.md` | mỗi nguồn ingest 1 entry: type, path, ingested-at |
-| `learning` | `learnings/<topic>.md` | pattern xuyên report, người viết tay |
+| `target` | `target.md` | policy license + vuln per target (1 file, nhiều block `## Target:`) |
+| `report-index` | `reports-index/<source-id>.md` | mỗi nguồn ingest = 1 entry |
+| `learning` | `learnings/<topic>.md` | pattern xuyên report, viết tay |
 
-### Index `MEMORY.md`
+### `MEMORY.md` index
 
-Agent luôn load file này. Mấy section sinh tự động nằm giữa marker `<!-- ingest:<key>:start -->` / `<!-- ingest:<key>:end -->`; phần còn lại (đặc biệt là `## Learnings`) được giữ qua mỗi lần reindex.
+Agent luôn load file này. Section auto-generate nằm giữa marker `<!-- ingest:<key>:start -->` / `<!-- ingest:<key>:end -->`; phần khác (đặc biệt `## Learnings`) được giữ qua mỗi lần reindex.
 
 ## Round-trip
 
-- **MD → index là lossy có chủ đích.** Index chỉ giữ phần search được + relational; nội dung narrative ở MD. Đừng kỳ vọng dựng lại MD từ index.
-- **Sửa MD rồi reindex là an toàn.** Không mất data; index build lại từ đầu mỗi lần.
-- **Đụng vào index trực tiếp thì thôi.** Lần reindex sau là ghi đè, công cốc.
+- **MD → index lossy có chủ đích.** Index giữ phần searchable + relational; narrative content ở MD. Đừng kỳ vọng dựng lại MD từ index.
+- **Edit MD rồi reindex an toàn.** Không mất data, index rebuild from scratch mỗi lần.
+- **Edit index trực tiếp không support.** Lần reindex sau ghi đè.
 
-## Thêm loại entity mới
+## Thêm entity type mới
 
-Đây là việc cần edit code, không phải dùng thường ngày:
+Cần edit code, không phải usage thường ngày:
 
-1. Định shape frontmatter, quyết populate vào table nào.
+1. Define frontmatter shape, quyết populate vào table nào.
 2. Thêm CREATE TABLE trong `memory/schema.sql`.
 3. Thêm function `ingest_<type>` trong `tools/reindex.py`, dispatch từ `walk_and_ingest`.
-4. (Tuỳ) thêm section trong `MEMORY.md` với marker `<!-- ingest:<key>:start/end -->` và renderer trong `regenerate_index_md`.
-5. Cập nhật mục **MD templates** trong `AGENT_INSTRUCTIONS.md` (và mấy file per-tool trong `agent_configs/` nếu chỗ nào inline template) để AI biết shape.
+4. (Optional) thêm section trong `MEMORY.md` với marker `<!-- ingest:<key>:start/end -->` và renderer trong `regenerate_index_md`.
+5. Update mục **MD templates** trong `AGENT_INSTRUCTIONS.md` (và per-tool file trong `agent_configs/` nếu có inline template).
 6. Bảo agent reindex.

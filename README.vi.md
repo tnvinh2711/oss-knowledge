@@ -2,105 +2,101 @@
 
 > 🌐 [English](README.md) · **Tiếng Việt**
 
-Knowledge base kiểu RAG cho mấy thứ liên quan dependency OSS, lỗ hổng, và license. Cốt lõi là mấy file markdown (đây mới là nguồn thật), còn index để AI agent query nhanh thì sinh tự động.
+Knowledge base kiểu RAG cho dependency OSS, vulnerability và license. Source of truth là markdown — index để query nhanh thì agent tự build.
 
 ## Để làm gì
 
-Một folder bê đi đâu cũng chạy, để AI agent (Claude Code, Cursor, Cline, v.v.) lấy làm chỗ tra cứu khi bạn hỏi mấy thứ kiểu:
+Một folder portable, drop vào project nào cũng dùng được. AI agent (Claude Code, Cursor, Cline...) đọc folder này để trả lời các câu kiểu:
 
-- Dependency open-source — đang dùng version nào, license gì, thuộc ecosystem nào
-- Lỗ hổng — GHSA / CVE, mức độ, package nào dính, fix ở version nào
-- License — SPDX, kiểu copyleft hay permissive, có hợp với target không
-- Compliance — license / vuln nào đang chặn target của bạn (Distribution, SaaS, Internal-tool, v.v.)
+- Dependency open-source — đang dùng version nào, license gì, ecosystem nào
+- Vulnerability — GHSA / CVE, severity, package nào dính, fix ở version nào
+- License — SPDX, copyleft hay permissive, có hợp với target không
+- Compliance — license / vuln nào đang block target (Distribution, SaaS, Internal-tool...)
 
-Knowledge build lên từ mấy file markdown bạn quăng vào [input/](input/) — chủ yếu là báo cáo [ORT](https://github.com/oss-review-toolkit/ort), nhưng vendor advisory hay note tay cũng ăn được hết.
+Knowledge build từ các file markdown thả vào [input/](input/) — chủ yếu là [ORT](https://github.com/oss-review-toolkit/ort) report, nhưng vendor advisory hay note tay đều ăn được.
 
-Mọi tương tác đều qua agent — không cần đụng tay vào CLI hay script gì hết.
+Tất cả thao tác qua agent, không cần đụng CLI.
 
-## Chạy thử cho nhanh
+## Quick start
 
-1. **Quăng file report** vào `oss-knowledge/input/` — kéo thả, copy, gì cũng được.
-2. **Cài rule cho agent** (làm 1 lần, xem mục bên dưới).
-3. **Bảo agent ingest:**
-   - Claude Code: gõ `/oss-ingest`
-   - Tool khác: nói thẳng "Ingest mấy report mới trong `input/` đi"
-
-   Agent tự xử hết — đọc file, extract entity, build index. Bạn không cần biết bên dưới chạy gì.
-4. **Hỏi gì thì hỏi:**
-   - "jackson-databind 2.9.10.1 đang dính vuln CRITICAL nào?"
-   - "GPL-3.0 có dùng được cho target Distribution không?"
+1. Thả file report vào `oss-knowledge/input/`.
+2. Cài rule cho agent (xem mục bên dưới, làm 1 lần).
+3. Bảo agent ingest:
+   - Claude Code: `/oss-ingest`
+   - Tool khác: "ingest mấy report mới trong `input/`"
+4. Hỏi gì thì hỏi:
+   - "jackson-databind 2.9.10.1 dính vuln CRITICAL nào?"
+   - "GPL-3.0 có dùng được cho Distribution không?"
    - "Liệt kê hết vuln liên quan deserialization."
 
-   Agent tự đọc memory, tự trả lời dựa trên data đã indexed.
+Agent đọc memory rồi trả lời từ data đã indexed.
 
-## Cây thư mục
+## Layout
 
 ```
 oss-knowledge/
-├── README.md / README.vi.md  # cái này
-├── AGENT_INSTRUCTIONS.md     # hướng dẫn chuẩn, agent nào cũng phải đọc
+├── README.md / README.vi.md
+├── AGENT_INSTRUCTIONS.md     # rule chuẩn cho mọi agent
 │
-├── agent_configs/            # rule cho từng tool (Claude, Cursor, Cline, v.v.)
+├── agent_configs/            # config riêng cho từng tool
 │
-├── input/                    # quăng file markdown report vào đây để ingest
+├── input/                    # thả file markdown vào đây để ingest
 │
-├── memory/                   # knowledge thực sự nằm ở đây (MD = nguồn thật)
-│   ├── MEMORY.md             # INDEX, agent luôn load
-│   ├── target.md             # định nghĩa target của bạn (sửa file này)
+├── memory/                   # knowledge thật nằm ở đây (MD = source of truth)
+│   ├── MEMORY.md             # index, agent luôn load
+│   ├── target.md             # định nghĩa target của bạn
 │   ├── policies/             # baseline compliance, license matrix, vuln triage
 │   ├── languages/            # note theo ecosystem (Java/Maven, Python/PyPI, JS/npm...)
 │   ├── packages/<ns>/<n>.md  # info từng package
-│   ├── vulnerabilities/      # chi tiết từng vuln (GHSA / CVE)
-│   ├── licenses/             # info từng SPDX
-│   ├── reports-index/        # mỗi nguồn đã ingest = 1 entry
+│   ├── vulnerabilities/      # chi tiết GHSA / CVE
+│   ├── licenses/             # info SPDX
+│   ├── reports-index/        # mỗi nguồn ingest = 1 entry
 │   └── learnings/            # pattern xuyên report, viết tay
 │
-└── docs/                     # tài liệu
+└── docs/
     ├── usage.md / usage.vi.md
     ├── memory-schema.md / memory-schema.vi.md
     └── installing-in-other-repos.md / installing-in-other-repos.vi.md
 ```
 
-(Folder `tools/` có script Python chạy bên dưới — agent gọi giùm bạn, khỏi quan tâm.)
+(Folder `tools/` chứa script Python chạy bên dưới — agent gọi tự động, không cần care.)
 
-## Cơ chế (sơ qua thôi)
+## How it works
 
-1. **Bạn quăng file vào `input/`** — báo cáo ORT hoặc bất kỳ markdown nào nói về OSS.
-2. **Bạn bảo agent ingest** (qua slash command hoặc nói thẳng).
-3. **Agent xử lý 3 bước:**
-   - Extract entity từ file (báo cáo ORT đi đường nhanh, file khác AI parse).
-   - Vá lại MD vừa ghi: thay summary cụt, điền CVSS, phân loại license, đề xuất learning nếu thấy pattern lặp.
-   - Build lại index.
-4. **Lần sau bạn hỏi gì OSS,** agent tự lên đọc memory, tự trả lời từ đó.
+1. Drop file vào `input/`.
+2. Bảo agent ingest qua slash command hoặc nói tự nhiên.
+3. Agent chạy 3 bước:
+   - **Extract** — ORT report đi đường nhanh, file khác AI tự parse.
+   - **Improve** — vá MD vừa ghi: thay summary cụt, fill CVSS, classify license, đề xuất learning.
+   - **Reindex** — rebuild index để query lần sau.
+4. Lần sau hỏi câu OSS, rule auto-trigger lên đọc memory rồi trả lời.
 
-MD đọc được, diff được, là nguồn thật. Index chỉ là cache, mất cũng không sao — agent build lại được.
+MD đọc được, diff được, là source of truth. Index chỉ là cache, mất là build lại.
 
 ## Cài cho từng tool
 
-Mỗi tool đọc rule ở chỗ khác nhau. Nội dung gốc nằm hết trong [`agent_configs/`](agent_configs/) theo cùng một template AI Pro. Muốn dùng tool nào thì copy hoặc symlink file đó vào đúng chỗ tool cần.
+Mỗi tool đọc rule ở chỗ khác nhau. Source duy nhất là [`agent_configs/`](agent_configs/). Copy hoặc symlink file tương ứng vào path tool cần.
 
-| Tool | File nguồn | Cài vào | Gọi ingest sao |
+| Tool | File nguồn | Cài vào | Cách trigger ingest |
 |---|---|---|---|
-| **AI Pro** | `agent_configs/aipro.md` | `.aipro/rules/AGENTS.md` | Bảo agent ingest (không có slash, nói thẳng) |
-| **Claude Code** (skill) | `agent_configs/claude.md` | `.claude/skills/oss-memory/SKILL.md` | Tự lên khi hỏi OSS |
-| **Claude Code** (slash) | `agent_configs/claude-ingest.md` | `.claude/commands/oss-ingest.md` | Gõ `/oss-ingest` |
-| **Cursor** | `agent_configs/cursor.md` | `.cursor/rules/oss-memory.mdc` | Tự lên qua description; không slash, hỏi trong chat |
-| **Cline** | `agent_configs/cline.md` | `.clinerules/oss-memory.md` | Bảo trong chat |
-| **Roo Code** | `agent_configs/roo.md` | `.roo/rules/oss-memory.md` | Bảo trong chat (Roo cũng có slash, xem doc Roo) |
-| **Continue** | `agent_configs/continue.md` | `.continue/rules/oss-memory.md` | Bảo trong chat, hoặc wire thành slash của Continue |
-| **Auggie / Augment** | `agent_configs/augment.md` | `.augment/rules/oss-memory.md` | Bảo trong chat |
-| **OpenAI Codex CLI** | `agent_configs/codex.md` | `AGENTS.md` (root project) | Bảo trong chat |
+| **AI Pro** | `agent_configs/aipro.md` | `.aipro/rules/AGENTS.md` | Nói tự nhiên |
+| **Claude Code** (skill) | `agent_configs/claude.md` | `.claude/skills/oss-memory/SKILL.md` | Auto-trigger khi hỏi OSS |
+| **Claude Code** (slash) | `agent_configs/claude-ingest.md` | `.claude/commands/oss-ingest.md` | `/oss-ingest` |
+| **Cursor** | `agent_configs/cursor.md` | `.cursor/rules/oss-memory.mdc` | Trigger qua description, hỏi trong chat |
+| **Cline** | `agent_configs/cline.md` | `.clinerules/oss-memory.md` | Nói trong chat |
+| **Roo Code** | `agent_configs/roo.md` | `.roo/rules/oss-memory.md` | Nói trong chat (Roo cũng support slash, xem doc Roo) |
+| **Continue** | `agent_configs/continue.md` | `.continue/rules/oss-memory.md` | Nói trong chat, hoặc wire thành Continue slash |
+| **Auggie / Augment** | `agent_configs/augment.md` | `.augment/rules/oss-memory.md` | Nói trong chat |
+| **OpenAI Codex CLI** | `agent_configs/codex.md` | `AGENTS.md` (root) | Nói trong chat |
 
-### Lệnh cài cho lẹ
+### Install one-liner
 
-> **Chạy ở đâu:** mấy lệnh dưới tạo dot-folder ở **CWD hiện tại**. Phải chạy đúng chỗ mà bạn launch agent — thường là root project, không phải `oss-knowledge/`.
+> **Chạy ở đâu:** lệnh tạo dot-folder ở **CWD hiện tại**. Chạy đúng chỗ launch agent — thường là project root, không phải `oss-knowledge/`.
 >
-> - Agent chạy ở root (vd `ort-web/`) còn `oss-knowledge/` là subfolder → chạy ở root.
-> - `cd oss-knowledge/` rồi mới launch agent → chạy trong `oss-knowledge/`.
->
-> Cách nào cũng được, miễn là nhất quán.
+> - Agent chạy ở root (vd `ort-web/`), `oss-knowledge/` là subfolder → chạy ở root.
+> - `cd oss-knowledge/` rồi launch agent → chạy trong `oss-knowledge/`.
 
-**Bash / WSL / macOS / Linux** (symlink — sửa file gốc là tự đồng bộ):
+**Bash / WSL / macOS / Linux** (symlink — sửa source là sync luôn):
 
 ```sh
 mkdir -p .aipro/rules .claude/skills/oss-memory .claude/commands \
@@ -117,7 +113,7 @@ ln -sf ../../agent_configs/augment.md        .augment/rules/oss-memory.md
 ln -sf agent_configs/codex.md                AGENTS.md
 ```
 
-**PowerShell (Windows)** — copy thẳng (symlink trên Win đòi admin / Developer Mode):
+**PowerShell (Windows)** — copy (symlink trên Win cần admin):
 
 ```powershell
 @(
@@ -136,39 +132,39 @@ ln -sf agent_configs/codex.md                AGENTS.md
 }
 ```
 
-Chỉ cần cài tool nào bạn dùng. Sửa config rồi thì chạy lại lệnh copy để sync (symlink thì khỏi).
+Chỉ cài tool đang dùng. Update config thì chạy lại lệnh copy (symlink khỏi cần).
 
-## Check xem cài đúng chưa
+## Verify install
 
-Sau lần ingest đầu tiên, hỏi agent một câu kiểu *"Trong OSS memory có vuln CRITICAL nào không?"*
+Sau ingest đầu tiên, hỏi agent: *"OSS memory có vuln CRITICAL nào không?"*
 
-- ✅ Agent đọc memory rồi trả lời từ data đã indexed → ngon, đúng rule.
-- ❌ Agent trả lời chung chung, không đọc gì → rule chưa lên. Check lại đã cài đúng config chưa, tool đã reload chưa.
+- ✅ Agent đọc memory rồi trả lời từ data đã indexed → OK.
+- ❌ Agent trả lời chung chung, không đọc gì → rule không trigger. Check lại config đã cài đúng chưa, tool đã reload chưa.
 
-## Khai báo target
+## Định nghĩa target
 
-Mở [memory/target.md](memory/target.md) và sửa cho khớp với hình thức delivery của bạn cùng policy license + vuln tương ứng. File seed có sẵn 3 block: `Distribution`, `SaaS`, `Internal-tool`. Sửa list allowed / conditional / forbidden, ngưỡng severity, SLA cho hợp với team. Sửa xong nhắn agent reindex (nó sẽ tự lo phần kỹ thuật bên dưới).
+Sửa [memory/target.md](memory/target.md) cho khớp với delivery model của project. Seed file có sẵn 3 block: `Distribution`, `SaaS`, `Internal-tool`. Tweak list allowed / conditional / forbidden, severity threshold, SLA cho hợp policy team. Sửa xong bảo agent reindex.
 
-## Tính di động
+## Portability
 
-Folder này tự đủ — bưng đi đâu cũng chạy. `agent_configs/` là single source of truth; mấy dot-folder (`.claude/`, `.cursor/`...) chỉ là nơi cài, sinh ra từ nó.
+Folder này self-contained, copy sang repo nào cũng chạy. `agent_configs/` là single source of truth; mấy dot-folder (`.claude/`, `.cursor/`...) chỉ là install target.
 
-Muốn dùng từ repo khác thì xem [docs/installing-in-other-repos.vi.md](docs/installing-in-other-repos.vi.md).
+Dùng từ repo khác → xem [docs/installing-in-other-repos.vi.md](docs/installing-in-other-repos.vi.md).
 
-## Yêu cầu
+## Requirements
 
-- Một AI agent (Claude Code, Cursor, Cline, Continue, v.v.) đã cài rule.
-- Python ≥3.7 trên máy (agent gọi giùm, bạn khỏi đụng).
+- Một AI agent (Claude Code, Cursor, Cline, Continue...) đã cài rule.
+- Python ≥3.7 trên máy (agent gọi tự động).
 
-## Mấy thứ agent SẼ KHÔNG làm
+## Anti-pattern
 
-- **Không tự ingest ngầm.** `/oss-ingest` (hoặc bảo ingest) phải là user chủ động.
-- **Không trả lời từ training data nếu câu hỏi nhắm vào entity đã có trong memory.** Memory thiếu thì agent nói thẳng là thiếu, không bịa.
+- **Không tự ingest ngầm.** `/oss-ingest` phải là user chủ động.
+- **Không trả lời từ training data nếu câu hỏi nhắm vào entity đã có trong memory.** Memory thiếu thì agent nói thẳng.
 
-## Tài liệu
+## Docs
 
 - [docs/usage.vi.md](docs/usage.vi.md) — hỏi, ingest, mở rộng memory
-- [docs/memory-schema.vi.md](docs/memory-schema.vi.md) — frontmatter, đặt tên file
+- [docs/memory-schema.vi.md](docs/memory-schema.vi.md) — frontmatter, file naming
 - [docs/installing-in-other-repos.vi.md](docs/installing-in-other-repos.vi.md) — dùng từ repo khác
-- [AGENT_INSTRUCTIONS.md](AGENT_INSTRUCTIONS.md) — hướng dẫn chuẩn cho agent
-- [agent_configs/](agent_configs/) — file config cho từng tool
+- [AGENT_INSTRUCTIONS.md](AGENT_INSTRUCTIONS.md) — rule chuẩn cho agent
+- [agent_configs/](agent_configs/) — config theo từng tool
